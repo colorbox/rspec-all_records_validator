@@ -5,7 +5,7 @@ require 'active_record/railtie'
 
 module RSpec::AllRecordsValidatorTestApp
   Application = Class.new(Rails::Application) do
-    # Rais.root
+    # Rails.root
     config.root = __dir__
 
     config.eager_load = false
@@ -28,7 +28,7 @@ end
 
 class Foo < ApplicationRecord
   validates :name, length: {maximum: 10}
-  has_many :foo_child
+  has_many :foo_children
 end
 
 class FooChild < ApplicationRecord
@@ -37,7 +37,7 @@ end
 
 class Bar < ApplicationRecord
   validates :name, length: {maximum: 10}
-  has_many :bar_child
+  has_many :bar_children
 end
 
 class BarChild < ApplicationRecord
@@ -53,9 +53,9 @@ class CreateAllTables < ActiveRecord::Migration[5.0]
   def self.up
     ActiveRecord::Base.establish_connection :test
     create_table(:foos) {|t| t.string :name; t.references :bar, foreign_key: true }
-    create_table(:foo_children) {|t| t.references :foo; t.index :name, unique: true }
+    create_table(:foo_children) {|t| t.references :foo }
     create_table(:bars) {|t| t.references :foo; t.string :name; t.index :name, unique: true }
-    create_table(:bar_children) {|t| t.references :bar; t.index :name, unique: true }
+    create_table(:bar_children) {|t| t.references :bar }
     create_table(:bazs) {|t| t.string :name; t.index :name, unique: true }
 
     ActiveRecord::Base.establish_connection :test

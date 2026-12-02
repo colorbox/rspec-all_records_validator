@@ -28,6 +28,10 @@ RSpec.describe RSpec::AllRecordsValidator do
       it 'One record is invalid' do
         expect { RSpec::AllRecordsValidator.validate! }.to raise_error(ActiveRecord::RecordInvalid)
       end
+
+      it 'It ignores models in ignored_models' do
+        expect { RSpec::AllRecordsValidator.validate!(ignored_models: [Foo]) }.not_to raise_error
+      end
     end
 
     context 'With invalid abstract record' do

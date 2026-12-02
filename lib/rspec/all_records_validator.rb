@@ -1,31 +1,70 @@
 # frozen_string_literal: true
 
+require "active_record"
+
 require_relative "all_records_validator/version"
 require_relative "all_records_validator/invalid_records_error"
 
 module RSpec
   module AllRecordsValidator
-    # Validates every record of every target model, and raises InvalidRecordsError
-    # listing all invalid records when there is any.
-    def self.validate!(ignored_models: [], only_has_many: false)
-      # STI subclasses are skipped because their records are loaded through the base class.
-      target_classes = ApplicationRecord.descendants.reject do |klass|
-        klass.abstract_class? ||
-          klass.base_class != klass ||
-          ignored_models.include?(klass) ||
-          (only_has_many && klass.reflect_on_all_associations(:has_many).blank?)
+    class << self
+      # Validates every record of every target model, and raises InvalidRecordsError
+      # listing all invalid records when there is any.
+      #
+      # Models are searched in the descendants of base_class (a class or a class name),
+      # which defaults to ApplicationRecord, or ActiveRecord::Base when the application
+      # has no ApplicationRecord.
+      def validate!(ignored_models: [], only_has_many: false, base_class: nil)
+        models = target_models(
+          base_class: resolve_base_class(base_class),
+          ignored_models: ignored_models,
+          only_has_many: only_has_many
+        )
+
+        invalid_records = []
+        models.each do |klass|
+          each_record(klass) do |record|
+            invalid_records << record unless record.valid?
+          end
+        end
+
+        raise InvalidRecordsError.new(invalid_records) unless invalid_records.empty?
+
+        true
       end
 
-      invalid_records = []
-      target_classes.sort_by(&:name).each do |klass|
-        klass.find_each do |record|
-          invalid_records << record unless record.valid?
+      private
+
+      def resolve_base_class(base_class)
+        case base_class
+        when nil then Object.const_defined?(:ApplicationRecord) ? ::ApplicationRecord : ActiveRecord::Base
+        when String, Symbol then Object.const_get(base_class.to_s)
+        else base_class
         end
       end
 
-      raise InvalidRecordsError.new(invalid_records) unless invalid_records.empty?
+      def target_models(base_class:, ignored_models:, only_has_many:)
+        models = [base_class, *base_class.descendants].select do |klass|
+          next false if klass.name.nil? || klass.abstract_class?
+          # STI subclasses are skipped because their records are loaded through the base class.
+          next false if klass.base_class != klass
+          next false if ignored_models.include?(klass)
+          next false if only_has_many && klass.reflect_on_all_associations(:has_many).blank?
 
-      true
+          klass.table_exists?
+        end
+
+        models.sort_by(&:name)
+      end
+
+      def each_record(klass, &block)
+        # find_each needs a primary key to load records in batches
+        if klass.primary_key
+          klass.find_each(&block)
+        else
+          klass.all.each(&block)
+        end
+      end
     end
   end
 end

@@ -4,8 +4,8 @@ Check all ActiveRecord object validation after system spec.
 
 This gem is designed for: [rspec-rails](https://github.com/rspec/rspec-rails)
 
-It validates every record of the loaded models that inherit from `ApplicationRecord`, and raises `RSpec::AllRecordsValidator::InvalidRecordsError` listing every invalid record.
-Abstract classes are skipped, and records of STI subclasses are validated through their base class.
+It validates every record of the loaded models that inherit from `ApplicationRecord` (or from `ActiveRecord::Base` when the application has no `ApplicationRecord`), and raises `RSpec::AllRecordsValidator::InvalidRecordsError` listing every invalid record.
+Abstract classes and models without a table are skipped, and records of STI subclasses are validated through their base class.
 
 ## Setup
 
@@ -57,6 +57,18 @@ end
 RSpec.configure do |config|
   config.after type: :system do
     RSpec::AllRecordsValidator.validate!(only_has_many: true)
+  end
+end
+```
+
+#### Change the base class of the models to validate
+
+Models are searched in the descendants of `base_class` (a class or a class name):
+
+```ruby
+RSpec.configure do |config|
+  config.after type: :system do
+    RSpec::AllRecordsValidator.validate!(base_class: ActiveRecord::Base)
   end
 end
 ```

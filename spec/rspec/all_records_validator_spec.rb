@@ -106,6 +106,59 @@ RSpec.describe RSpec::AllRecordsValidator do
         expect { RSpec::AllRecordsValidator.validate!(ignored_models: [Animal]) }.not_to raise_error
       end
     end
+
+    context 'With invalid record of a model without a primary key' do
+      before do
+        Event.new(name: 'n'*11).save(validate: false)
+      end
+
+      after do
+        Event.delete_all
+      end
+
+      it 'It raise validation error' do
+        expect { RSpec::AllRecordsValidator.validate! }.to raise_error(/^  Event: Name is too long/)
+      end
+    end
+
+    context 'With invalid record of a model which does not inherit from ApplicationRecord' do
+      before do
+        Standalone.new(name: 'n'*11).save(validate: false)
+      end
+
+      after do
+        Standalone.delete_all
+      end
+
+      it 'It ignores the record by default' do
+        expect { RSpec::AllRecordsValidator.validate! }.not_to raise_error
+      end
+
+      it 'It raise validation error when base_class is ActiveRecord::Base' do
+        expect { RSpec::AllRecordsValidator.validate!(base_class: ActiveRecord::Base) }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError)
+      end
+
+      it 'It accepts base_class as a class name' do
+        expect { RSpec::AllRecordsValidator.validate!(base_class: 'ActiveRecord::Base') }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError)
+      end
+
+      it 'It raise validation error when base_class is the model itself' do
+        expect { RSpec::AllRecordsValidator.validate!(base_class: Standalone) }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError)
+      end
+
+      it 'It raise validation error when the application has no ApplicationRecord' do
+        hide_const('ApplicationRecord')
+
+        expect { RSpec::AllRecordsValidator.validate! }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError)
+      end
+    end
+  end
+
+  context 'With a model without a table' do
+    it 'It ignores the model' do
+      expect(Tableless.table_exists?).to be false
+      expect { RSpec::AllRecordsValidator.validate! }.not_to raise_error
+    end
   end
 
   describe 'error report' do

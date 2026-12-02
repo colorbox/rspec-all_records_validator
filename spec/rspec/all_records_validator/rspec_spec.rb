@@ -5,7 +5,8 @@ require 'rspec/all_records_validator/rspec'
 
 RSpec.describe RSpec::AllRecordsValidator::RSpecIntegration do
   after do
-    Foo.delete_all
+    [Foo, Bar, Baz].each(&:delete_all)
+    RSpec::AllRecordsValidator.stop_tracking
     RSpec::AllRecordsValidator.reset_configuration!
   end
 
@@ -17,6 +18,10 @@ RSpec.describe RSpec::AllRecordsValidator::RSpecIntegration do
       group.run
       group.examples.first.execution_result.exception
     end
+  end
+
+  def create_invalid(klass)
+    klass.new(name: 'n' * 11).save(validate: false)
   end
 
   it 'passes a system spec which leaves only valid records' do
@@ -76,5 +81,40 @@ RSpec.describe RSpec::AllRecordsValidator::RSpecIntegration do
     exception = run_example(type: :system) { Foo.new(name: 'n' * 11).save(validate: false) }
 
     expect(exception).to be_nil
+  end
+
+  context 'when only_touched is enabled' do
+    before do
+      RSpec::AllRecordsValidator.configure { |config| config.only_touched = true }
+    end
+
+    it 'ignores invalid records of the tables the example did not write to' do
+      create_invalid(Baz)
+      exception = run_example(type: :system) { Foo.create }
+
+      expect(exception).to be_nil
+    end
+
+    it 'fails when the example writes an invalid record' do
+      exception = run_example(type: :system) { Foo.new(name: 'n' * 11).save(validate: false) }
+
+      expect(exception).to be_a(RSpec::AllRecordsValidator::InvalidRecordsError)
+    end
+
+    it 'stops tracking after the example' do
+      run_example(type: :system) { Foo.create }
+      Bar.create
+
+      expect(RSpec::AllRecordsValidator.touched_tables).to contain_exactly('foos')
+    end
+  end
+
+  context 'when only_touched is disabled (default)' do
+    it 'validates every table' do
+      create_invalid(Baz)
+      exception = run_example(type: :system) { Foo.create }
+
+      expect(exception).to be_a(RSpec::AllRecordsValidator::InvalidRecordsError)
+    end
   end
 end

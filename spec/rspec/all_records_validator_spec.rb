@@ -232,6 +232,76 @@ RSpec.describe RSpec::AllRecordsValidator do
     end
   end
 
+  describe 'only_touched' do
+    def create_invalid(klass)
+      klass.new(name: 'n'*11).tap { |record| record.save(validate: false) }
+    end
+
+    after do
+      Baz.delete_all
+      RSpec::AllRecordsValidator.stop_tracking
+    end
+
+    it 'is disabled by default' do
+      expect(RSpec::AllRecordsValidator.configuration.only_touched).to be false
+    end
+
+    it 'raises when tracking was not started' do
+      expect { RSpec::AllRecordsValidator.validate!(only_touched: true) }.to raise_error(ArgumentError, /start_tracking/)
+    end
+
+    it 'validates only the tables written to since start_tracking' do
+      create_invalid(Baz)
+      RSpec::AllRecordsValidator.start_tracking
+      Foo.create
+
+      expect(RSpec::AllRecordsValidator.touched_tables).to contain_exactly('foos')
+      expect { RSpec::AllRecordsValidator.validate!(only_touched: true) }.not_to raise_error
+      expect { RSpec::AllRecordsValidator.validate! }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError)
+    end
+
+    it 'detects records inserted while tracking' do
+      RSpec::AllRecordsValidator.start_tracking
+      foo = create_invalid(Foo)
+
+      expect { RSpec::AllRecordsValidator.validate!(only_touched: true) }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError) { |error|
+        expect(error.records).to eq([foo])
+      }
+    end
+
+    it 'detects records updated while tracking' do
+      foo = Foo.create
+      RSpec::AllRecordsValidator.start_tracking
+      foo.update_column(:name, 'n' * 11)
+
+      expect { RSpec::AllRecordsValidator.validate!(only_touched: true) }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError)
+    end
+
+    it 'detects writes made by another thread' do
+      RSpec::AllRecordsValidator.start_tracking
+      Thread.new { create_invalid(Foo) }.join
+
+      expect { RSpec::AllRecordsValidator.validate!(only_touched: true) }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError)
+    end
+
+    it 'forgets the tables of the previous tracking' do
+      RSpec::AllRecordsValidator.start_tracking
+      create_invalid(Foo)
+      RSpec::AllRecordsValidator.start_tracking
+
+      expect(RSpec::AllRecordsValidator.touched_tables).to be_empty
+      expect { RSpec::AllRecordsValidator.validate!(only_touched: true) }.not_to raise_error
+    end
+
+    it 'does not record after stop_tracking' do
+      RSpec::AllRecordsValidator.start_tracking
+      RSpec::AllRecordsValidator.stop_tracking
+      Foo.create
+
+      expect(RSpec::AllRecordsValidator.touched_tables).to be_empty
+    end
+  end
+
   describe '.configure' do
     before do
       Foo.new(name: 'n'*11).save(validate: false)

@@ -10,6 +10,7 @@
 - Add the `context` option to validate with a specific validation context
 - Add `RSpec::AllRecordsValidator.configure` for the default options of `validate!`
 - Add `rspec/all_records_validator/rspec`, which sets up the hook for system and feature specs. Examples can opt out with `all_records_validation: false` metadata, and already failed examples are not validated
+- Add the opt-in `only_touched` option (with `start_tracking` / `stop_tracking`) to validate only the tables written to during the example. It is disabled by default
 
 ## [0.1.0] - 2022-07-12
 

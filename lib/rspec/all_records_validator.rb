@@ -5,12 +5,16 @@ require_relative "all_records_validator/version"
 module RSpec
   module AllRecordsValidator
     def self.validate!(ignored_models: [], only_has_many: false)
-      target_classes = ApplicationRecord.subclasses.reject {|klass| klass.abstract_class? || ignored_models.include?(klass) || (only_has_many && klass.reflect_on_all_associations(:has_many).blank?) }
+      # STI subclasses are skipped because their records are loaded through the base class.
+      target_classes = ApplicationRecord.descendants.reject do |klass|
+        klass.abstract_class? ||
+          klass.base_class != klass ||
+          ignored_models.include?(klass) ||
+          (only_has_many && klass.reflect_on_all_associations(:has_many).blank?)
+      end
 
       target_classes.each do |klass|
-        klass.all.find_each do |obj|
-          obj.validate!
-        end
+        klass.find_each(&:validate!)
       end
     end
   end

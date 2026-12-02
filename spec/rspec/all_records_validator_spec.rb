@@ -64,5 +64,43 @@ RSpec.describe RSpec::AllRecordsValidator do
         expect { RSpec::AllRecordsValidator.validate!(only_has_many: false) }.to raise_error(ActiveRecord::RecordInvalid)
       end
     end
+
+    context 'With invalid record of a model behind an intermediate abstract class' do
+      before do
+        Qux.new(name: 'n'*11).save(validate: false)
+      end
+
+      after do
+        Qux.delete_all
+      end
+
+      it 'It raise validation error' do
+        expect { RSpec::AllRecordsValidator.validate! }.to raise_error(ActiveRecord::RecordInvalid)
+      end
+    end
+
+    context 'With invalid STI subclass record' do
+      before do
+        Dog.new(name: 'n'*11).save(validate: false)
+        Dog.validation_count = 0
+      end
+
+      after do
+        Animal.delete_all
+      end
+
+      it 'It raise validation error' do
+        expect { RSpec::AllRecordsValidator.validate! }.to raise_error(ActiveRecord::RecordInvalid)
+      end
+
+      it 'It validates the record only once' do
+        expect { RSpec::AllRecordsValidator.validate! }.to raise_error(ActiveRecord::RecordInvalid)
+        expect(Dog.validation_count).to eq 1
+      end
+
+      it 'It ignores the record when the STI base class is ignored' do
+        expect { RSpec::AllRecordsValidator.validate!(ignored_models: [Animal]) }.not_to raise_error
+      end
+    end
   end
 end

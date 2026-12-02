@@ -48,6 +48,26 @@ class Baz < ApplicationRecord
   validates :name, length: {maximum: 10}
 end
 
+# a model behind an intermediate abstract class
+class AbstractBase < ApplicationRecord
+  self.abstract_class = true
+end
+
+class Qux < AbstractBase
+  validates :name, length: {maximum: 10}
+end
+
+# STI
+class Animal < ApplicationRecord
+end
+
+class Dog < Animal
+  cattr_accessor :validation_count, default: 0
+
+  validates :name, length: {maximum: 10}
+  after_validation { self.class.validation_count += 1 }
+end
+
 # migrations
 class CreateAllTables < ActiveRecord::Migration[5.0]
   def self.up
@@ -57,6 +77,8 @@ class CreateAllTables < ActiveRecord::Migration[5.0]
     create_table(:bars) {|t| t.references :foo; t.string :name; t.index :name, unique: true }
     create_table(:bar_children) {|t| t.references :bar; t.index :name, unique: true }
     create_table(:bazs) {|t| t.string :name; t.index :name, unique: true }
+    create_table(:quxes) {|t| t.string :name }
+    create_table(:animals) {|t| t.string :type; t.string :name }
 
     ActiveRecord::Base.establish_connection :test
   end
@@ -67,6 +89,8 @@ class CreateAllTables < ActiveRecord::Migration[5.0]
     drop_table(:bars)
     drop_table(:bar_children)
     drop_table(:bazs)
+    drop_table(:quxes)
+    drop_table(:animals)
 
     ActiveRecord::Base.establish_connection :test
   end

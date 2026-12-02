@@ -10,3 +10,5 @@
 /tmp/
 /log/
 /*.gem
+/Gemfile.lock
+/spec/tmp/

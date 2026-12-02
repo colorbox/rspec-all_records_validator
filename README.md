@@ -51,12 +51,32 @@ RSpec.configure do |config|
 end
 ```
 
+`except` is an alias of `ignored_models`. To validate only specific models, use `only` or a block:
+
+```ruby
+RSpec::AllRecordsValidator.validate!(only: [User, Comment])
+RSpec::AllRecordsValidator.validate! { |model| !model.name.start_with?('Legacy') }
+```
+
 #### Avoid validation for models which have no `has_many` association
 
 ```ruby
 RSpec.configure do |config|
   config.after type: :system do
     RSpec::AllRecordsValidator.validate!(only_has_many: true)
+  end
+end
+```
+
+#### Validate with a specific validation context
+
+Records are validated with the default context (`:update` for saved records), so validations with `on: :create` or a custom context do not run.
+Pass `context` to run them:
+
+```ruby
+RSpec.configure do |config|
+  config.after type: :system do
+    RSpec::AllRecordsValidator.validate!(context: :publish)
   end
 end
 ```

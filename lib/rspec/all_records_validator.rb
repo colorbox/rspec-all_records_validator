@@ -14,17 +14,27 @@ module RSpec
       # Models are searched in the descendants of base_class (a class or a class name),
       # which defaults to ApplicationRecord, or ActiveRecord::Base when the application
       # has no ApplicationRecord.
-      def validate!(ignored_models: [], only_has_many: false, base_class: nil)
+      #
+      # ignored_models / except list the models to skip, and only limits the models
+      # to validate. When a block is given, only the models for which the block
+      # returns truthy are validated.
+      #
+      # context is the validation context passed to valid?. nil means the default
+      # context (:update for persisted records).
+      def validate!(ignored_models: [], except: [], only: nil, only_has_many: false,
+                    base_class: nil, context: nil, &filter)
         models = target_models(
           base_class: resolve_base_class(base_class),
-          ignored_models: ignored_models,
-          only_has_many: only_has_many
+          ignored_models: Array(ignored_models) + Array(except),
+          only: only,
+          only_has_many: only_has_many,
+          filter: filter
         )
 
         invalid_records = []
         models.each do |klass|
           each_record(klass) do |record|
-            invalid_records << record unless record.valid?
+            invalid_records << record unless record.valid?(context)
           end
         end
 
@@ -43,13 +53,17 @@ module RSpec
         end
       end
 
-      def target_models(base_class:, ignored_models:, only_has_many:)
+      def target_models(base_class:, ignored_models:, only:, only_has_many:, filter:)
+        only = Array(only) unless only.nil?
+
         models = [base_class, *base_class.descendants].select do |klass|
           next false if klass.name.nil? || klass.abstract_class?
           # STI subclasses are skipped because their records are loaded through the base class.
           next false if klass.base_class != klass
           next false if ignored_models.include?(klass)
+          next false if only && !only.include?(klass)
           next false if only_has_many && klass.reflect_on_all_associations(:has_many).blank?
+          next false if filter && !filter.call(klass)
 
           klass.table_exists?
         end

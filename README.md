@@ -30,6 +30,89 @@ $ bundle install
 Add below to your `spec_helper.rb`
 
 ```ruby
+require 'rspec/all_records_validator/rspec'
+```
+
+All records are validated after each system spec and feature spec.
+An example which has already failed is not validated.
+
+Options are set with `RSpec::AllRecordsValidator.configure`.
+
+#### Avoid validation for specific models
+
+You can avoid validation for specific models:
+
+```ruby
+RSpec::AllRecordsValidator.configure do |config|
+  config.ignored_models = [DoNotValidateThisModel]
+end
+```
+
+`except` is an alias of `ignored_models`. To validate only specific models, use `only` or `filter`:
+
+```ruby
+RSpec::AllRecordsValidator.configure do |config|
+  config.only = [User, Comment]
+  config.filter = ->(model) { !model.name.start_with?('Legacy') }
+end
+```
+
+#### Avoid validation for models which have no `has_many` association
+
+```ruby
+RSpec::AllRecordsValidator.configure do |config|
+  config.only_has_many = true
+end
+```
+
+#### Validate with a specific validation context
+
+Records are validated with the default context (`:update` for saved records), so validations with `on: :create` or a custom context do not run.
+Set `context` to run them:
+
+```ruby
+RSpec::AllRecordsValidator.configure do |config|
+  config.context = :publish
+end
+```
+
+#### Change the base class of the models to validate
+
+Models are searched in the descendants of `base_class` (a class or a class name):
+
+```ruby
+RSpec::AllRecordsValidator.configure do |config|
+  config.base_class = 'ActiveRecord::Base'
+end
+```
+
+#### Change the spec types to validate
+
+System specs and feature specs are validated by default:
+
+```ruby
+RSpec::AllRecordsValidator.configure do |config|
+  config.spec_types = [:system, :feature, :request]
+end
+```
+
+#### Avoid validation for specific examples
+
+Use the `all_records_validation: false` metadata for examples or groups which create invalid records on purpose:
+
+```ruby
+it 'shows legacy data', all_records_validation: false do
+  # ...
+end
+```
+
+`all_records_validation: true` enables the validation regardless of the spec type.
+
+### Manual setup
+
+Instead of requiring `rspec/all_records_validator/rspec`, you can call `validate!` wherever you like:
+
+```ruby
 require 'rspec/all_records_validator'
 
 RSpec.configure do |config|
@@ -39,71 +122,15 @@ RSpec.configure do |config|
 end
 ```
 
-#### Avoid validation for specific models
-
-You can avoid validation for specific models:
+`validate!` accepts the same options as `configure` (they take precedence over the configuration), and a block as a filter:
 
 ```ruby
-RSpec.configure do |config|
-  config.after type: :system do
-    RSpec::AllRecordsValidator.validate!(ignored_models: [DoNotValidateThisModel])
-  end
-end
-```
-
-`except` is an alias of `ignored_models`. To validate only specific models, use `only` or a block:
-
-```ruby
+RSpec::AllRecordsValidator.validate!(ignored_models: [DoNotValidateThisModel])
 RSpec::AllRecordsValidator.validate!(only: [User, Comment])
+RSpec::AllRecordsValidator.validate!(only_has_many: true)
+RSpec::AllRecordsValidator.validate!(context: :publish)
+RSpec::AllRecordsValidator.validate!(base_class: ActiveRecord::Base)
 RSpec::AllRecordsValidator.validate! { |model| !model.name.start_with?('Legacy') }
-```
-
-#### Avoid validation for models which have no `has_many` association
-
-```ruby
-RSpec.configure do |config|
-  config.after type: :system do
-    RSpec::AllRecordsValidator.validate!(only_has_many: true)
-  end
-end
-```
-
-#### Validate with a specific validation context
-
-Records are validated with the default context (`:update` for saved records), so validations with `on: :create` or a custom context do not run.
-Pass `context` to run them:
-
-```ruby
-RSpec.configure do |config|
-  config.after type: :system do
-    RSpec::AllRecordsValidator.validate!(context: :publish)
-  end
-end
-```
-
-#### Change the base class of the models to validate
-
-Models are searched in the descendants of `base_class` (a class or a class name):
-
-```ruby
-RSpec.configure do |config|
-  config.after type: :system do
-    RSpec::AllRecordsValidator.validate!(base_class: ActiveRecord::Base)
-  end
-end
-```
-
-
-#### For feature spec
-
-You can also use this for feature specs:
-
-```ruby
-RSpec.configure do |config|
-  config.after type: :feature do
-    RSpec::AllRecordsValidator.validate!
-  end
-end
 ```
 
 ### Error
@@ -132,7 +159,9 @@ end
 If you use fixtures or master data, ignoring those models speeds things up.
 
 ```ruby
-RSpec::AllRecordsValidator.validate!(ignored_models: [MasterDataModel])
+RSpec::AllRecordsValidator.configure do |config|
+  config.ignored_models = [MasterDataModel]
+end
 ```
 
 ## Contributing

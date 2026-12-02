@@ -6,5 +6,6 @@ source "https://rubygems.org"
 gemspec
 
 gem 'rake'
-gem 'activerecord'
+gem 'rails'
 gem 'rspec'
+gem 'sqlite3'

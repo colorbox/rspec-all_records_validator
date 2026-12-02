@@ -32,6 +32,21 @@ RSpec.describe RSpec::AllRecordsValidator do
       it 'It ignores models in ignored_models' do
         expect { RSpec::AllRecordsValidator.validate!(ignored_models: [Foo]) }.not_to raise_error
       end
+
+      it 'It ignores models in except' do
+        expect { RSpec::AllRecordsValidator.validate!(except: [Foo]) }.not_to raise_error
+        expect { RSpec::AllRecordsValidator.validate!(except: [Bar]) }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError)
+      end
+
+      it 'It validates only models in only' do
+        expect { RSpec::AllRecordsValidator.validate!(only: [Bar, Baz]) }.not_to raise_error
+        expect { RSpec::AllRecordsValidator.validate!(only: [Foo]) }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError)
+      end
+
+      it 'It validates only models for which the block returns truthy' do
+        expect { RSpec::AllRecordsValidator.validate! { |klass| klass != Foo } }.not_to raise_error
+        expect { RSpec::AllRecordsValidator.validate! { |klass| klass == Foo } }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError)
+      end
     end
 
     context 'With invalid abstract record' do
@@ -158,6 +173,24 @@ RSpec.describe RSpec::AllRecordsValidator do
     it 'It ignores the model' do
       expect(Tableless.table_exists?).to be false
       expect { RSpec::AllRecordsValidator.validate! }.not_to raise_error
+    end
+  end
+
+  context 'With a record which is invalid only in a specific validation context' do
+    before do
+      Baz.create
+    end
+
+    after do
+      Baz.delete_all
+    end
+
+    it 'It uses the default validation context by default' do
+      expect { RSpec::AllRecordsValidator.validate! }.not_to raise_error
+    end
+
+    it 'It raise validation error when the context is given' do
+      expect { RSpec::AllRecordsValidator.validate!(context: :publish) }.to raise_error(/Baz#\d+: Name can't be blank/)
     end
   end
 

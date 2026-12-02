@@ -46,6 +46,7 @@ end
 
 class Baz < ApplicationRecord
   validates :name, length: {maximum: 10}
+  validates :name, presence: true, on: :publish
 end
 
 # a model behind an intermediate abstract class

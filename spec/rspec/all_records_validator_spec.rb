@@ -37,6 +37,10 @@ RSpec.describe RSpec::AllRecordsValidator do
         Bar.abstract_class = true
       end
 
+      after do
+        Bar.abstract_class = false
+      end
+
       it 'It ignores an abstract class records' do
         expect { RSpec::AllRecordsValidator.validate! }.not_to raise_error
       end

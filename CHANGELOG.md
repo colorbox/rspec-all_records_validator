@@ -2,6 +2,18 @@
 
 - Test against Ruby 4.0 on CI (matrix is now 3.2, 3.3, 3.4, 4.0 and head)
 
-## [0.1.0] - 2021-12-15
+## [0.1.0] - 2022-07-12
 
-- Initial release
+- Use `find_each` instead of `each` to load records in batches
+
+## [0.0.9] - 2022-06-23
+
+- Add the `only_has_many` option. Models without a `has_many` association are validated again by default
+
+## [0.0.8] - 2022-05-29
+
+- Skip models without a `has_many` association
+
+## [0.0.7] - 2022-05-13
+
+- First tagged release

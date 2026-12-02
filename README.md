@@ -4,9 +4,12 @@ Check all ActiveRecord object validation after system spec.
 
 This gem is designed for: [rspec-rails](https://github.com/rspec/rspec-rails)
 
+It validates every record of the loaded models that inherit from `ApplicationRecord`, and raises `ActiveRecord::RecordInvalid` on the first invalid one.
+Abstract classes are skipped, and records of STI subclasses are validated through their base class.
+
 ## Setup
 
-### Install 
+### Install
 
 Add this line to your application's Gemfile in test group:
 
@@ -36,7 +39,7 @@ RSpec.configure do |config|
 end
 ```
 
-#### Avoid validation for specific model 
+#### Avoid validation for specific models
 
 You can avoid validation for specific models:
 
@@ -48,7 +51,7 @@ RSpec.configure do |config|
 end
 ```
 
-#### Avoid validation for model whitch has no `has_many` association
+#### Avoid validation for models which have no `has_many` association
 
 ```ruby
 RSpec.configure do |config|
@@ -61,7 +64,7 @@ end
 
 #### For feature spec
 
-You can config This setting for feature spec
+You can also use this for feature specs:
 
 ```ruby
 RSpec.configure do |config|
@@ -73,7 +76,7 @@ end
 
 ### Pro Tip
 
-If you use fixture or master data, ignore them is good for speed.
+If you use fixtures or master data, ignoring those models speeds things up.
 
 ```ruby
 RSpec::AllRecordsValidator.validate!(ignored_models: [MasterDataModel])

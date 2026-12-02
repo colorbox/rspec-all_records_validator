@@ -2,6 +2,7 @@
 
 - Validate models that inherit from `ApplicationRecord` through an intermediate abstract class. They were silently skipped before
 - Test against Ruby 4.0 on CI (matrix is now 3.2, 3.3, 3.4, 4.0 and head)
+- **Breaking:** `validate!` now checks every record and raises `RSpec::AllRecordsValidator::InvalidRecordsError` (instead of `ActiveRecord::RecordInvalid` for the first invalid record). The message lists the model, id and errors of each invalid record, and the records are available through `#records`
 
 ## [0.1.0] - 2022-07-12
 

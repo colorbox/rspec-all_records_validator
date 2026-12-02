@@ -3,11 +3,24 @@
 require "active_record"
 
 require_relative "all_records_validator/version"
+require_relative "all_records_validator/configuration"
 require_relative "all_records_validator/invalid_records_error"
 
 module RSpec
   module AllRecordsValidator
     class << self
+      def configuration
+        @configuration ||= Configuration.new
+      end
+
+      def configure
+        yield configuration
+      end
+
+      def reset_configuration!
+        @configuration = Configuration.new
+      end
+
       # Validates every record of every target model, and raises InvalidRecordsError
       # listing all invalid records when there is any.
       #
@@ -21,15 +34,21 @@ module RSpec
       #
       # context is the validation context passed to valid?. nil means the default
       # context (:update for persisted records).
-      def validate!(ignored_models: [], except: [], only: nil, only_has_many: false,
+      #
+      # Each option falls back to the value in RSpec::AllRecordsValidator.configuration
+      # when omitted.
+      def validate!(ignored_models: nil, except: nil, only: nil, only_has_many: nil,
                     base_class: nil, context: nil, &filter)
+        config = configuration
         models = target_models(
-          base_class: resolve_base_class(base_class),
-          ignored_models: Array(ignored_models) + Array(except),
-          only: only,
-          only_has_many: only_has_many,
-          filter: filter
+          base_class: resolve_base_class(base_class || config.base_class),
+          ignored_models: Array(ignored_models || config.ignored_models) + Array(except || config.except),
+          only: only || config.only,
+          only_has_many: only_has_many.nil? ? config.only_has_many : only_has_many,
+          filter: filter || config.filter
         )
+
+        context ||= config.context
 
         invalid_records = []
         models.each do |klass|

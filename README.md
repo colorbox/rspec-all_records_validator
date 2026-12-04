@@ -4,7 +4,7 @@ Check all ActiveRecord object validation after system spec.
 
 This gem is designed for: [rspec-rails](https://github.com/rspec/rspec-rails)
 
-It validates every record of the loaded models that inherit from `ApplicationRecord`, and raises `ActiveRecord::RecordInvalid` on the first invalid one.
+It validates every record of the loaded models that inherit from `ApplicationRecord`, and raises `RSpec::AllRecordsValidator::InvalidRecordsError` listing every invalid record.
 Abstract classes are skipped, and records of STI subclasses are validated through their base class.
 
 ## Setup
@@ -71,6 +71,27 @@ RSpec.configure do |config|
   config.after type: :feature do
     RSpec::AllRecordsValidator.validate!
   end
+end
+```
+
+### Error
+
+When invalid records are found, the example fails with a list of them:
+
+```
+RSpec::AllRecordsValidator::InvalidRecordsError:
+  2 invalid records found:
+    Comment#3: Body can't be blank
+    User#12: Name is too long (maximum is 10 characters)
+```
+
+The invalid records are available through the error:
+
+```ruby
+begin
+  RSpec::AllRecordsValidator.validate!
+rescue RSpec::AllRecordsValidator::InvalidRecordsError => e
+  e.records # => [#<User id: 12, ...>, ...]
 end
 ```
 

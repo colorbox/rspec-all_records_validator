@@ -26,7 +26,7 @@ RSpec.describe RSpec::AllRecordsValidator do
       end
 
       it 'One record is invalid' do
-        expect { RSpec::AllRecordsValidator.validate! }.to raise_error(ActiveRecord::RecordInvalid)
+        expect { RSpec::AllRecordsValidator.validate! }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError)
       end
 
       it 'It ignores models in ignored_models' do
@@ -65,7 +65,7 @@ RSpec.describe RSpec::AllRecordsValidator do
       end
 
       it 'It raise validation error when only_has_many is false' do
-        expect { RSpec::AllRecordsValidator.validate!(only_has_many: false) }.to raise_error(ActiveRecord::RecordInvalid)
+        expect { RSpec::AllRecordsValidator.validate!(only_has_many: false) }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError)
       end
     end
 
@@ -79,7 +79,7 @@ RSpec.describe RSpec::AllRecordsValidator do
       end
 
       it 'It raise validation error' do
-        expect { RSpec::AllRecordsValidator.validate! }.to raise_error(ActiveRecord::RecordInvalid)
+        expect { RSpec::AllRecordsValidator.validate! }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError)
       end
     end
 
@@ -94,17 +94,55 @@ RSpec.describe RSpec::AllRecordsValidator do
       end
 
       it 'It raise validation error' do
-        expect { RSpec::AllRecordsValidator.validate! }.to raise_error(ActiveRecord::RecordInvalid)
+        expect { RSpec::AllRecordsValidator.validate! }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError)
       end
 
       it 'It validates the record only once' do
-        expect { RSpec::AllRecordsValidator.validate! }.to raise_error(ActiveRecord::RecordInvalid)
+        expect { RSpec::AllRecordsValidator.validate! }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError)
         expect(Dog.validation_count).to eq 1
       end
 
       it 'It ignores the record when the STI base class is ignored' do
         expect { RSpec::AllRecordsValidator.validate!(ignored_models: [Animal]) }.not_to raise_error
       end
+    end
+  end
+
+  describe 'error report' do
+    def create_invalid(klass)
+      klass.new(name: 'n'*11).tap { |record| record.save(validate: false) }
+    end
+
+    it 'It collects every invalid record of every model' do
+      foo = create_invalid(Foo)
+      bar = create_invalid(Bar)
+      Foo.create
+
+      expect { RSpec::AllRecordsValidator.validate! }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError) { |error|
+        expect(error.records).to contain_exactly(foo, bar)
+        expect(error.message).to eq(<<~MESSAGE.chomp)
+          2 invalid records found:
+            Bar##{bar.id}: Name is too long (maximum is 10 characters)
+            Foo##{foo.id}: Name is too long (maximum is 10 characters)
+        MESSAGE
+      }
+    end
+
+    it 'It uses the singular form for one record' do
+      create_invalid(Foo)
+
+      expect { RSpec::AllRecordsValidator.validate! }.to raise_error(/\A1 invalid record found:/)
+    end
+
+    it 'It truncates a long list' do
+      limit = RSpec::AllRecordsValidator::InvalidRecordsError::MAX_REPORTED_RECORDS
+      (limit + 2).times { create_invalid(Foo) }
+
+      expect { RSpec::AllRecordsValidator.validate! }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError) { |error|
+        expect(error.records.size).to eq(limit + 2)
+        expect(error.message.lines.size).to eq(limit + 2)
+        expect(error.message).to end_with('... and 2 more')
+      }
     end
   end
 end

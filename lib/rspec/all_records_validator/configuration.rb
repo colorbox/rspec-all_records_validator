@@ -20,6 +20,8 @@ module RSpec
       attr_accessor :base_class
       # Validation context passed to valid?. nil means the default context (:update for persisted records).
       attr_accessor :context
+      # Validate only models whose table was written to since start_tracking was called.
+      attr_accessor :only_touched
       # Spec types validated by the RSpec integration (rspec/all_records_validator/rspec).
       attr_accessor :spec_types
 
@@ -31,6 +33,7 @@ module RSpec
         @filter = nil
         @base_class = nil
         @context = nil
+        @only_touched = false
         @spec_types = %i[system feature]
       end
     end

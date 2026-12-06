@@ -5,6 +5,7 @@ require "active_record"
 require_relative "all_records_validator/version"
 require_relative "all_records_validator/configuration"
 require_relative "all_records_validator/invalid_records_error"
+require_relative "all_records_validator/touched_tables_tracker"
 
 module RSpec
   module AllRecordsValidator
@@ -35,16 +36,26 @@ module RSpec
       # context is the validation context passed to valid?. nil means the default
       # context (:update for persisted records).
       #
+      # With only_touched, only the models whose table was written to since
+      # start_tracking are validated.
+      #
       # Each option falls back to the value in RSpec::AllRecordsValidator.configuration
       # when omitted.
       def validate!(ignored_models: nil, except: nil, only: nil, only_has_many: nil,
-                    base_class: nil, context: nil, &filter)
+                    base_class: nil, context: nil, only_touched: nil, &filter)
         config = configuration
+        only_touched = config.only_touched if only_touched.nil?
+        if only_touched && !tracker.started?
+          raise ArgumentError, "only_touched requires RSpec::AllRecordsValidator.start_tracking to be called " \
+                               "before the records are written (e.g. in a before hook)"
+        end
+
         models = target_models(
           base_class: resolve_base_class(base_class || config.base_class),
           ignored_models: Array(ignored_models || config.ignored_models) + Array(except || config.except),
           only: only || config.only,
           only_has_many: only_has_many.nil? ? config.only_has_many : only_has_many,
+          only_touched: only_touched,
           filter: filter || config.filter
         )
 
@@ -62,7 +73,26 @@ module RSpec
         true
       end
 
+      # Starts recording the tables written to, for validate!(only_touched: true).
+      # Tables recorded by a previous tracking are forgotten.
+      def start_tracking
+        tracker.start
+      end
+
+      def stop_tracking
+        tracker.stop
+      end
+
+      # Names of the tables written to since start_tracking.
+      def touched_tables
+        tracker.tables
+      end
+
       private
+
+      def tracker
+        @tracker ||= TouchedTablesTracker.new
+      end
 
       def resolve_base_class(base_class)
         case base_class
@@ -72,7 +102,7 @@ module RSpec
         end
       end
 
-      def target_models(base_class:, ignored_models:, only:, only_has_many:, filter:)
+      def target_models(base_class:, ignored_models:, only:, only_has_many:, only_touched:, filter:)
         only = Array(only) unless only.nil?
 
         models = [base_class, *base_class.descendants].select do |klass|
@@ -83,6 +113,7 @@ module RSpec
           next false if only && !only.include?(klass)
           next false if only_has_many && klass.reflect_on_all_associations(:has_many).blank?
           next false if filter && !filter.call(klass)
+          next false if only_touched && !tracker.touched?(klass.table_name)
 
           klass.table_exists?
         end

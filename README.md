@@ -108,6 +108,23 @@ end
 
 `all_records_validation: true` enables the validation regardless of the spec type.
 
+#### Validate only the tables written to during the example
+
+By default every record of every model is validated after each example, including fixtures and master data.
+With `only_touched`, only the models whose table received an `INSERT` or `UPDATE` during the example are validated:
+
+```ruby
+RSpec::AllRecordsValidator.configure do |config|
+  config.only_touched = true
+end
+```
+
+Notes:
+
+- Every record of a written table is validated, not only the written rows.
+- Records which became invalid because of a change in another table (e.g. a deleted parent record) are not detected.
+- Records created before the `before` hook of this gem runs (e.g. in `before(:all)`) are not regarded as written.
+
 ### Manual setup
 
 Instead of requiring `rspec/all_records_validator/rspec`, you can call `validate!` wherever you like:
@@ -131,6 +148,21 @@ RSpec::AllRecordsValidator.validate!(only_has_many: true)
 RSpec::AllRecordsValidator.validate!(context: :publish)
 RSpec::AllRecordsValidator.validate!(base_class: ActiveRecord::Base)
 RSpec::AllRecordsValidator.validate! { |model| !model.name.start_with?('Legacy') }
+```
+
+To use `only_touched` manually, start tracking before the example:
+
+```ruby
+RSpec.configure do |config|
+  config.before type: :system do
+    RSpec::AllRecordsValidator.start_tracking
+  end
+
+  config.after type: :system do
+    RSpec::AllRecordsValidator.validate!(only_touched: true)
+    RSpec::AllRecordsValidator.stop_tracking
+  end
+end
 ```
 
 ### Error
@@ -163,6 +195,8 @@ RSpec::AllRecordsValidator.configure do |config|
   config.ignored_models = [MasterDataModel]
 end
 ```
+
+Or enable `only_touched` to skip the tables your examples do not write to.
 
 ## Contributing
 

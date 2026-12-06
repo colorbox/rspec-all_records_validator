@@ -68,6 +68,20 @@ class Dog < Animal
   after_validation { self.class.validation_count += 1 }
 end
 
+# a model whose table has no primary key
+class Event < ApplicationRecord
+  validates :name, length: {maximum: 10}
+end
+
+# a model whose table does not exist
+class Tableless < ApplicationRecord
+end
+
+# a model which does not inherit from ApplicationRecord
+class Standalone < ActiveRecord::Base
+  validates :name, length: {maximum: 10}
+end
+
 # migrations
 class CreateAllTables < ActiveRecord::Migration[5.0]
   def self.up
@@ -79,6 +93,8 @@ class CreateAllTables < ActiveRecord::Migration[5.0]
     create_table(:bazs) {|t| t.string :name; t.index :name, unique: true }
     create_table(:quxes) {|t| t.string :name }
     create_table(:animals) {|t| t.string :type; t.string :name }
+    create_table(:events, id: false) {|t| t.string :name }
+    create_table(:standalones) {|t| t.string :name }
 
     ActiveRecord::Base.establish_connection :test
   end
@@ -91,6 +107,8 @@ class CreateAllTables < ActiveRecord::Migration[5.0]
     drop_table(:bazs)
     drop_table(:quxes)
     drop_table(:animals)
+    drop_table(:events)
+    drop_table(:standalones)
 
     ActiveRecord::Base.establish_connection :test
   end

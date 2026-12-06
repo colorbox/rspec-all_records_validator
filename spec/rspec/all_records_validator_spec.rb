@@ -231,4 +231,32 @@ RSpec.describe RSpec::AllRecordsValidator do
       }
     end
   end
+
+  describe '.configure' do
+    before do
+      Foo.new(name: 'n'*11).save(validate: false)
+    end
+
+    after do
+      RSpec::AllRecordsValidator.reset_configuration!
+    end
+
+    it 'It provides the default options of validate!' do
+      RSpec::AllRecordsValidator.configure { |config| config.ignored_models = [Foo] }
+
+      expect { RSpec::AllRecordsValidator.validate! }.not_to raise_error
+    end
+
+    it 'It is overridden by the options of validate!' do
+      RSpec::AllRecordsValidator.configure { |config| config.ignored_models = [Foo] }
+
+      expect { RSpec::AllRecordsValidator.validate!(ignored_models: []) }.to raise_error(RSpec::AllRecordsValidator::InvalidRecordsError)
+    end
+
+    it 'It accepts a filter' do
+      RSpec::AllRecordsValidator.configure { |config| config.filter = ->(klass) { klass != Foo } }
+
+      expect { RSpec::AllRecordsValidator.validate! }.not_to raise_error
+    end
+  end
 end

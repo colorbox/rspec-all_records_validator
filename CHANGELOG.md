@@ -6,6 +6,8 @@
 - Add the `base_class` option to change the class whose descendants are validated. It defaults to `ApplicationRecord`, and falls back to `ActiveRecord::Base` when the application has no `ApplicationRecord` (`validate!` raised `NameError` before)
 - Skip models whose table does not exist, and support models without a primary key
 - Add `activerecord` as a runtime dependency
+- Add the `only` and `except` options and a block filter to `validate!`
+- Add the `context` option to validate with a specific validation context
 
 ## [0.1.0] - 2022-07-12
 
